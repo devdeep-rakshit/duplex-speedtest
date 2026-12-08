@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DuplexPulse — Simultaneous Full-Duplex Speed Test</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --surface: #0f1623;
+      --surface-2: #161f30;
+      --border: #233047;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --dl: #00e5ff;
+      --dl-glow: rgba(0, 229, 255, 0.25);
+      --ul: #a855f7;
+      --ul-glow: rgba(168, 85, 247, 0.25);
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #0f1d36 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--dl), var(--ul));
+      box-shadow: 0 0 12px var(--dl);
+    }
+
+    .brand h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-pill input { accent-color: var(--dl); cursor: pointer; }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--dl);
+      background: var(--surface-2);
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      margin-bottom: 20px;
+      font-size: 0.86rem;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-led.running {
+      background: var(--good);
+      box-shadow: 0 0 10px var(--good);
+      animation: pulse 1.2s infinite;
+    }
+
+    .status-led.error {
+      background: var(--bad);
+      box-shadow: 0 0 10px var(--bad);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .dashboard-top {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 20px;
+      align-items: center;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 820px) {
+      .dashboard-top {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .gauge-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 16px 14px;
+      text-align: center;
+      position: relative;
+    }
+
+    .gauge-card.dl { box-shadow: inset 0 1px 0 rgba(0, 229, 255, 0.15); }
+    .gauge-card.ul { box-shadow: inset 0 1px 0 rgba(168, 85, 247, 0.15); }
+
+    .gauge-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      max-width: 260px;
+      height: auto;
+      overflow: visible;
+    }
+
+    .gauge-track {
+      fill: none;
+      stroke: var(--surface-2);
+      stroke-width: 16;
+      stroke-linecap: round;
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke-width: 16;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.18s ease-out;
+    }
+
+    .gauge-fill.dl {
+      stroke: var(--dl);
+      filter: drop-shadow(0 0 8px var(--dl-glow));
+    }
+
+    .gauge-fill.ul {
+      stroke: var(--ul);
+      filter: drop-shadow(0 0 8px var(--ul-glow));
+    }
+
+    .gauge-val {
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-top: -36px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gauge-unit {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .gauge-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-around;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      margin-top: 6px;
+    }
+
+    .center-hub {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      min-width: 190px;
+    }
+
+    .start-btn {
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      border: 2px solid var(--dl);
+      background: radial-gradient(circle at 30% 30%, #162a47, #0b1322);
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 0 28px rgba(0, 229, 255, 0.2), inset 0 0 18px rgba(168, 85, 247, 0.15);
+      transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .start-btn:hover {
+      transform: scale(1.03);
+      box-shadow: 0 0 36px rgba(0, 229, 255, 0.35);
+    }
+
+    .start-btn.running {
+      border-color: var(--bad);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.3);
+    }
+
+    .start-btn small {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .aggregate-box {
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 16px;
+      width: 100%;
+    }
+
+    .aggregate-box .lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+
+    .aggregate-box .num {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(90deg, var(--dl), var(--ul));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 22px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chart-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    canvas#telemetryChart {
+      width: 100%;
+      height: 220px;
+      display: block;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 820px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .metric-card .k {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-card .v {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-card .s {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .grade-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+
+    .grade-A { background: rgba(34, 197, 94, 0.18); color: var(--good); }
+    .grade-B { background: rgba(0, 229, 255, 0.15); color: var(--dl); }
+    .grade-C { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+    .grade-DF { background: rgba(239, 68, 68, 0.18); color: var(--bad); }
+
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .empty-row {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+    }
+
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 16, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+    }
+
+    .modal h2 {
+      font-size: 1.05rem;
+      margin-bottom: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .form-group input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--dl), #2563eb);
+      color: #03101c;
+      font-weight: 700;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <h1>DuplexPulse</h1>
+        <span>Full-Duplex Speed Test</span>
+      </div>
+      <div class="header-controls">
+        <label class="toggle-pill" title="Simulate realistic full-duplex traffic offline">
+          <input type="checkbox" id="demoToggle" />
+          Demo Mode
+        </label>
+        <button class="btn-secondary" id="settingsBtn">Settings</button>
+      </div>
+    </header>
+
+    <div class="status-bar">
+      <div class="status-left">
+        <div class="status-led" id="statusLed"></div>
+        <span id="statusText">Ready — tests download and upload simultaneously to measure real duplex capacity &amp; bufferbloat.</span>
+      </div>
+      <span id="timerText" style="color: var(--muted); font-variant-numeric: tabular-nums;">0.0s / 15.0s</span>
+    </div>
+
+    <section class="dashboard-top">
+      <div class="gauge-card dl">
+        <div class="gauge-label">
+          <span style="color: var(--dl);">&#8595;</span> Download
+        </div>
+        <svg class="gauge-svg" viewBox="0 0 240 140">
+          <path class="gauge-track" d="M 24 126 A 96 96 0 0 1 216 126" />
+          <path class="gauge-fill dl" id="dlArc" d="M 24 126 A 96 96 0 0 1 216 126" stroke-dasharray="301.6" stroke-dashoffset="301.6" />
+        </svg>
+        <div class="gauge-val" id="dlVal">0.00</div>
+        <div class="gauge-unit">Mbps</div>
+        <div class="gauge-sub">
+          <span>Peak: <strong id="dlPeak">0.0</strong></span>
+          <span>Data: <strong id="dlBytes">0.0 MB</strong></span>
+        </div>
+      </div>
+
+      <div class="center-hub">
+        <button class="start-btn" id="startBtn">
+          <span id="startLabel">START</span>
+          <small id="startSub">Full-Duplex</small>
+        </button>
+        <div class="aggregate-box">
+          <div class="lbl">Combined Throughput</div>
+          <div class="num" id="aggVal">0.00 Mbps</div>
+        </div>
+      </div>
+
+      <div class="gauge-card ul">
+        <div class="gauge-label">
+          <span style="color: var(--ul);">&#8593;</span> Upload
+        </div>
+        <svg class="gauge-svg" viewBox="0 0 240 140">
+          <path class="gauge-track" d="M 24 126 A 96 96 0 0 1 216 126" />
+          <path class="gauge-fill ul" id="ulArc" d="M 24 126 A 96 96 0 0 1 216 126" stroke-dasharray="301.6" stroke-dashoffset="301.6" />
+        </svg>
+        <div class="gauge-val" id="ulVal">0.00</div>
+        <div class="gauge-unit">Mbps</div>
+        <div class="gauge-sub">
+          <span>Peak: <strong id="ulPeak">0.0</strong></span>
+          <span>Data: <strong id="ulBytes">0.0 MB</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Live Simultaneous Telemetry (Mbps)</div>
+        <div class="legend">
+          <span><i class="swatch" style="background: var(--dl);"></i> Download</span>
+          <span><i class="swatch" style="background: var(--ul);"></i> Upload</span>
+        </div>
+      </div>
+      <canvas id="telemetryChart"></canvas>
+    </section>
+
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <div class="k">Idle Latency</div>
+        <div class="v" id="idlePing">-- ms</div>
+        <div class="s">5-sample baseline</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">Loaded Latency</div>
+        <div class="v" id="loadedPing">-- ms</div>
+        <div class="s">Under full duplex load</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">Jitter</div>
+        <div class="v" id="jitterVal">-- ms</div>
+        <div class="s">Ping variance</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">Bufferbloat Grade</div>
+        <div class="v" id="gradeVal">--</div>
+        <div class="s" id="bloatDelta">Delta: -- ms</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">Avg Download</div>
+        <div class="v" id="avgDl">0.00</div>
+        <div class="s">Mbps sustained</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">Avg Upload</div>
+        <div class="v" id="avgUl">0.00</div>
+        <div class="s">Mbps sustained</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">DL / UL Ratio</div>
+        <div class="v" id="ratioVal">--</div>
+        <div class="s">Symmetry indicator</div>
+      </div>
+      <div class="metric-card">
+        <div class="k">Total Transferred</div>
+        <div class="v" id="totalData">0.0 MB</div>
+        <div class="s">DL + UL combined</div>
+      </div>
+    </section>
+
+    <section class="history-card">
+      <div class="history-header">
+        <div class="chart-title">Test History</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-secondary" id="exportBtn">Export JSON</button>
+          <button class="btn-secondary" id="clearHistoryBtn">Clear</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Mode</th>
+              <th>Download</th>
+              <th>Upload</th>
+              <th>Aggregate</th>
+              <th>Idle / Loaded Ping</th>
+              <th>Grade</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="7" class="empty-row">No tests recorded yet. Click START to run a full-duplex test.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>Engine Settings</h2>
+      <div class="form-group">
+        <label for="dlEndpoint">Download Endpoint (CORS-enabled)</label>
+        <input id="dlEndpoint" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="ulEndpoint">Upload Endpoint (CORS-enabled)</label>
+        <input id="ulEndpoint" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="durationInput">Test Duration (seconds, 5–60)</label>
+        <input id="durationInput" type="number" min="5" max="60" />
+      </div>
+      <div class="form-group">
+        <label for="workersInput">Parallel Workers per Direction (1–6)</label>
+        <input id="workersInput" type="number" min="1" max="6" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="resetSettingsBtn">Reset Defaults</button>
+        <button class="btn-secondary" id="closeSettingsBtn">Cancel</button>
+        <button class="btn-primary" id="saveSettingsBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULTS = {
+      dlEndpoint: 'https://speed.cloudflare.com/__down?bytes=25000000',
+      ulEndpoint: 'https://speed.cloudflare.com/__up',
+      duration: 15,
+      workers: 3
+    };
+
+    const STORAGE_HISTORY = 'duplexpulse_history_v1';
+    const STORAGE_CONFIG = 'duplexpulse_config_v1';
+    const ARC_LEN = 301.6;
+
+    let config = loadConfig();
+    let isRunning = false;
+    let abortCtrl = null;
+    let activeXhrs = [];
+    let sampleTimer = null;
+    let pingTimer = null;
+    let simTimer = null;
+
+    // Live test state
+    let state = {};
+
+    const els = {
+      demoToggle: document.getElementById('demoToggle'),
+      statusLed: document.getElementById('statusLed'),
+      statusText: document.getElementById('statusText'),
+      timerText: document.getElementById('timerText'),
+      startBtn: document.getElementById('startBtn'),
+      startLabel: document.getElementById('startLabel'),
+      startSub: document.getElementById('startSub'),
+      dlArc: document.getElementById('dlArc'),
+      ulArc: document.getElementById('ulArc'),
+      dlVal: document.getElementById('dlVal'),
+      ulVal: document.getElementById('ulVal'),
+      dlPeak: document.getElementById('dlPeak'),
+      ulPeak: document.getElementById('ulPeak'),
+      dlBytes: document.getElementById('dlBytes'),
+      ulBytes: document.getElementById('ulBytes'),
+      aggVal: document.getElementById('aggVal'),
+      idlePing: document.getElementById('idlePing'),
+      loadedPing: document.getElementById('loadedPing'),
+      jitterVal: document.getElementById('jitterVal'),
+      gradeVal: document.getElementById('gradeVal'),
+      bloatDelta: document.getElementById('bloatDelta'),
+      avgDl: document.getElementById('avgDl'),
+      avgUl: document.getElementById('avgUl'),
+      ratioVal: document.getElementById('ratioVal'),
+      totalData: document.getElementById('totalData'),
+      canvas: document.getElementById('telemetryChart'),
+      historyBody: document.getElementById('historyBody'),
+      settingsModal: document.getElementById('settingsModal'),
+      dlEndpoint: document.getElementById('dlEndpoint'),
+      ulEndpoint: document.getElementById('ulEndpoint'),
+      durationInput: document.getElementById('durationInput'),
+      workersInput: document.getElementById('workersInput')
+    };
+
+    function loadConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_CONFIG) || '{}');
+        return { ...DEFAULTS, ...saved };
+      } catch {
+        return { ...DEFAULTS };
+      }
+    }
+
+    function saveConfig(c) {
+      config = { ...DEFAULTS, ...c };
+      localStorage.setItem(STORAGE_CONFIG, JSON.stringify(config));
+    }
+
+    function loadHistory() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]'); }
+      catch { return []; }
+    }
+
+    function saveHistory(entry) {
+      const list = loadHistory();
+      list.unshift(entry);
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(list.slice(0, 30)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = loadHistory();
+      if (!list.length) {
+        els.historyBody.innerHTML = '<tr><td colspan="7" class="empty-row">No tests recorded yet. Click START to run a full-duplex test.</td></tr>';
+        return;
+      }
+      els.historyBody.innerHTML = list.map(r => `
+        <tr>
+          <td>${new Date(r.timestamp).toLocaleString()}</td>
+          <td>${r.demo ? 'Demo' : 'Live'}</td>
+          <td style="color:var(--dl);font-weight:600;">${r.avgDl.toFixed(2)} Mbps</td>
+          <td style="color:var(--ul);font-weight:600;">${r.avgUl.toFixed(2)} Mbps</td>
+          <td>${(r.avgDl + r.avgUl).toFixed(2)} Mbps</td>
+          <td>${r.idlePing.toFixed(0)} / ${r.loadedPing.toFixed(0)} ms</td>
+          <td><span class="grade-badge ${gradeClass(r.grade)}" style="font-size:0.78rem;padding:1px 7px;">${r.grade}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function gradeClass(g) {
+      if (g === 'A+' || g === 'A') return 'grade-A';
+      if (g === 'B') return 'grade-B';
+      if (g === 'C') return 'grade-C';
+      return 'grade-DF';
+    }
+
+    function computeGrade(deltaMs) {
+      if (deltaMs < 5) return 'A+';
+      if (deltaMs < 30) return 'A';
+      if (deltaMs < 60) return 'B';
+      if (deltaMs < 200) return 'C';
+      if (deltaMs < 400) return 'D';
+      return 'F';
+    }
+
+    // Logarithmic gauge mapping so both 10 Mbps and 1000 Mbps look responsive
+    function mbpsToArcOffset(mbps) {
+      const clamped = Math.max(0, mbps);
+      const norm = Math.min(1, Math.log10(clamped + 1) / Math.log10(1001));
+      return ARC_LEN * (1 - norm);
+    }
+
+    function setStatus(text, mode = '') {
+      els.statusText.textContent = text;
+      els.statusLed.className = 'status-led' + (mode ? ' ' + mode : '');
+    }
+
+    function resetUI() {
+      state = {
+        startTime: 0,
+        dlBytes: 0,
+        ulBytes: 0,
+        prevDlBytes: 0,
+        prevUlBytes: 0,
+        prevSampleTime: 0,
+        dlPeak: 0,
+        ulPeak: 0,
+        dlSeries: [],
+        ulSeries: [],
+        idlePings: [],
+        loadedPings: [],
+        networkError: false
+      };
+      els.dlVal.textContent = '0.00';
+      els.ulVal.textContent = '0.00';
+      els.dlPeak.textContent = '0.0';
+      els.ulPeak.textContent = '0.0';
+      els.dlBytes.textContent = '0.0 MB';
+      els.ulBytes.textContent = '0.0 MB';
+      els.aggVal.textContent = '0.00 Mbps';
+      els.dlArc.style.strokeDashoffset = ARC_LEN;
+      els.ulArc.style.strokeDashoffset = ARC_LEN;
+      els.idlePing.textContent = '-- ms';
+      els.loadedPing.textContent = '-- ms';
+      els.jitterVal.textContent = '-- ms';
+      els.gradeVal.innerHTML = '--';
+      els.bloatDelta.textContent = 'Delta: -- ms';
+      els.avgDl.textContent = '0.00';
+      els.avgUl.textContent = '0.00';
+      els.ratioVal.textContent = '--';
+      els.totalData.textContent = '0.0 MB';
+      els.timerText.textContent = `0.0s / ${config.duration.toFixed(1)}s`;
+      drawChart();
+    }
+
+    // Create non-compressible random payload (2 MB) for upload workers
+    function makeRandomPayload(sizeBytes) {
+      const buf = new Uint8Array(sizeBytes);
+      const chunk = 65536;
+      for (let i = 0; i < sizeBytes; i += chunk) {
+        const view = buf.subarray(i, Math.min(i + chunk, sizeBytes));
+        crypto.getRandomValues(view);
+      }
+      return new Blob([buf], { type: 'application/octet-stream' });
+    }
+
+    async function measureSinglePing(demo) {
+      if (demo) {
+        const base = 14 + Math.random() * 6;
+        const loadPenalty = isRunning && state.startTime ? (10 + Math.random() * 18) : 0;
+        await new Promise(r => setTimeout(r, 40));
+        return base + loadPenalty;
+      }
+      const url = `https://speed.cloudflare.com/__down?bytes=0&t=${Date.now()}_${Math.random()}`;
+      const t0 = performance.now();
+      await fetch(url, { cache: 'no-store', signal: abortCtrl?.signal });
+      return performance.now() - t0;
+    }
+
+    function calcMean(arr) {
+      return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+    }
+
+    function calcJitter(arr) {
+      if (arr.length < 2) return 0;
+      let diffs = 0;
+      for (let i = 1; i < arr.length; i++) diffs += Math.abs(arr[i] - arr[i - 1]);
+      return diffs / (arr.length - 1);
+    }
+
+    async function runDownloadWorker(signal) {
+      while (isRunning && !signal.aborted) {
+        try {
+          const sep = config.dlEndpoint.includes('?') ? '&' : '?';
+          const res = await fetch(`${config.dlEndpoint}${sep}r=${Math.random()}`, {
+            cache: 'no-store',
+            signal
+          });
+          if (!res.ok || !res.body) throw new Error('Bad download response');
+          const reader = res.body.getReader();
+          while (isRunning && !signal.aborted) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) state.dlBytes += value.byteLength;
+          }
+        } catch (err) {
+          if (signal.aborted || !isRunning) return;
+          state.networkError = true;
+          await new Promise(r => setTimeout(r, 300));
+        }
+      }
+    }
+
+    function runUploadWorker(payloadBlob) {
+      if (!isRunning) return;
+      const xhr = new XMLHttpRequest();
+      activeXhrs.push(xhr);
+      let lastLoaded = 0;
+
+      xhr.upload.onprogress = (e) => {
+        if (!isRunning) return;
+        const delta = e.loaded - lastLoaded;
+        if (delta > 0) {
+          state.ulBytes += delta;
+          lastLoaded = e.loaded;
+        }
+      };
+
+      const restart = () => {
+        activeXhrs = activeXhrs.filter(x => x !== xhr);
+        if (isRunning) setTimeout(() => runUploadWorker(payloadBlob), 20);
+      };
+
+      xhr.onload = restart;
+      xhr.onerror = () => {
+        state.networkError = true;
+        activeXhrs = activeXhrs.filter(x => x !== xhr);
+        if (isRunning) setTimeout(() => runUploadWorker(payloadBlob), 350);
+      };
+      xhr.onabort = () => {
+        activeXhrs = activeXhrs.filter(x => x !== xhr);
+      };
+
+      const sep = config.ulEndpoint.includes('?') ? '&' : '?';
+      xhr.open('POST', `${config.ulEndpoint}${sep}r=${Math.random()}`, true);
+      xhr.send(payloadBlob);
+    }
+
+    function updateTelemetry(now) {
+      const elapsedSec = (now - state.startTime) / 1000;
+      const dt = (now - state.prevSampleTime) / 1000;
+      if (dt <= 0) return;
+
+      const instDl = ((state.dlBytes - state.prevDlBytes) * 8) / (dt * 1e6);
+      const instUl = ((state.ulBytes - state.prevUlBytes) * 8) / (dt * 1e6);
+
+      state.prevDlBytes = state.dlBytes;
+      state.prevUlBytes = state.ulBytes;
+      state.prevSampleTime = now;
+
+      state.dlPeak = Math.max(state.dlPeak, instDl);
+      state.ulPeak = Math.max(state.ulPeak, instUl);
+      state.dlSeries.push(instDl);
+      state.ulSeries.push(instUl);
+
+      const avgDl = elapsedSec > 0 ? (state.dlBytes * 8) / (elapsedSec * 1e6) : 0;
+      const avgUl = elapsedSec > 0 ? (state.ulBytes * 8) / (elapsedSec * 1e6) : 0;
+
+      els.dlVal.textContent = instDl.toFixed(2);
+      els.ulVal.textContent = instUl.toFixed(2);
+      els.dlPeak.textContent = state.dlPeak.toFixed(1);
+      els.ulPeak.textContent = state.ulPeak.toFixed(1);
+      els.dlBytes.textContent = `${(state.dlBytes / 1e6).toFixed(1)} MB`;
+      els.ulBytes.textContent = `${(state.ulBytes / 1e6).toFixed(1)} MB`;
+      els.aggVal.textContent = `${(instDl + instUl).toFixed(2)} Mbps`;
+      els.dlArc.style.strokeDashoffset = mbpsToArcOffset(instDl);
+      els.ulArc.style.strokeDashoffset = mbpsToArcOffset(instUl);
+
+      els.avgDl.textContent = avgDl.toFixed(2);
+      els.avgUl.textContent = avgUl.toFixed(2);
+      els.ratioVal.textContent = avgUl > 0.05 ? `${(avgDl / avgUl).toFixed(2)} : 1` : '--';
+      els.totalData.textContent = `${((state.dlBytes + state.ulBytes) / 1e6).toFixed(1)} MB`;
+      els.timerText.textContent = `${Math.min(elapsedSec, config.duration).toFixed(1)}s / ${config.duration.toFixed(1)}s`;
+
+      if (state.loadedPings.length) {
+        const idleAvg = calcMean(state.idlePings);
+        const loadedAvg = calcMean(state.loadedPings);
+        const delta = Math.max(0, loadedAvg - idleAvg);
+        const grade = computeGrade(delta);
+        els.loadedPing.textContent = `${loadedAvg.toFixed(1)} ms`;
+        els.jitterVal.textContent = `${calcJitter(state.loadedPings).toFixed(1)} ms`;
+        els.gradeVal.innerHTML = `<span class="grade-badge ${gradeClass(grade)}">${grade}</span>`;
+        els.bloatDelta.textContent = `Delta: +${delta.toFixed(1)} ms`;
+      }
+
+      drawChart();
+
+      if (elapsedSec >= config.duration) {
+        finishTest(false);
+      }
+    }
+
+    function drawChart() {
+      const canvas = els.canvas;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const pad = { top: 14, right: 14, bottom: 24, left: 46 };
+      const cw = w - pad.left - pad.right;
+      const ch = h - pad.top - pad.bottom;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const dl = state.dlSeries || [];
+      const ul = state.ulSeries || [];
+      const maxVal = Math.max(25, ...dl, ...ul) * 1.15;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(139, 155, 180, 0.14)';
+      ctx.fillStyle = '#8b9bb4';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + (ch * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        const label = ((maxVal * (4 - i)) / 4).toFixed(0);
+        ctx.fillText(label, 6, y + 4);
+      }
+
+      const maxPts = Math.max(30, Math.ceil(config.duration / 0.25));
+
+      function plotSeries(series, stroke, fillTop) {
+        if (series.length < 2) return;
+        ctx.beginPath();
+        series.forEach((val, idx) => {
+          const x = pad.left + (idx / (maxPts - 1)) * cw;
+          const y = pad.top + ch - (val / maxVal) * ch;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Area fill
+        const lastX = pad.left + ((series.length - 1) / (maxPts - 1)) * cw;
+        ctx.lineTo(lastX, pad.top + ch);
+        ctx.lineTo(pad.left, pad.top + ch);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
+        grad.addColorStop(0, fillTop);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      plotSeries(dl, '#00e5ff', 'rgba(0, 229, 255, 0.22)');
+      plotSeries(ul, '#a855f7', 'rgba(168, 85, 247, 0.22)');
+    }
+
+    async function startTest() {
+      if (isRunning) {
+        finishTest(true);
+        return;
+      }
+
+      isRunning = true;
+      resetUI();
+      abortCtrl = new AbortController();
+      els.startBtn.classList.add('running');
+      els.startLabel.textContent = 'STOP';
+      els.startSub.textContent = 'Abort Test';
+
+      const demo = els.demoToggle.checked;
+
+      // Phase 1: Idle Latency
+      setStatus('Measuring idle baseline latency (5 pings)...', 'running');
+      try {
+        for (let i = 0; i < 5; i++) {
+          if (!isRunning) return;
+          const p = await measureSinglePing(demo);
+          state.idlePings.push(p);
+          els.idlePing.textContent = `${calcMean(state.idlePings).toFixed(1)} ms`;
+        }
+      } catch {
+        if (!isRunning) return;
+        setStatus('Could not reach Cloudflare endpoint. Enable Demo Mode or check Settings.', 'error');
+        finishTest(true);
+        return;
+      }
+
+      if (!isRunning) return;
+
+      // Phase 2: Simultaneous Full-Duplex Traffic
+      setStatus(
+        demo
+          ? 'Running Demo Mode — simulating simultaneous download & upload streams...'
+          : `Running Full-Duplex Test (${config.workers} DL + ${config.workers} UL workers)...`,
+        'running'
+      );
+
+      state.startTime = performance.now();
+      state.prevSampleTime = state.startTime;
+
+      if (demo) {
+        const targetDl = 140 + Math.random() * 110;
+        const targetUl = 65 + Math.random() * 60;
+        simTimer = setInterval(() => {
+          if (!isRunning) return;
+          const elapsed = (performance.now() - state.startTime) / 1000;
+          const ramp = Math.min(1, elapsed / 2.2);
+          const dlMbps = targetDl * ramp * (0.88 + Math.random() * 0.24);
+          const ulMbps = targetUl * ramp * (0.85 + Math.random() * 0.28);
+          state.dlBytes += (dlMbps * 1e6 * 0.1) / 8;
+          state.ulBytes += (ulMbps * 1e6 * 0.1) / 8;
+        }, 100);
+      } else {
+        const uploadBlob = makeRandomPayload(2 * 1024 * 1024);
+        for (let i = 0; i < config.workers; i++) {
+          runDownloadWorker(abortCtrl.signal);
+          runUploadWorker(uploadBlob);
+        }
+      }
+
+      // Loaded ping loop
+      pingTimer = setInterval(async () => {
+        if (!isRunning) return;
+        try {
+          const p = await measureSinglePing(demo);
+          if (isRunning) state.loadedPings.push(p);
+        } catch {}
+      }, 650);
+
+      // Telemetry sampler every 250ms
+      sampleTimer = setInterval(() => {
+        if (isRunning) updateTelemetry(performance.now());
+      }, 250);
+    }
+
+    function finishTest(aborted) {
+      isRunning = false;
+      clearInterval(sampleTimer);
+      clearInterval(pingTimer);
+      clearInterval(simTimer);
+      if (abortCtrl) abortCtrl.abort();
+      activeXhrs.forEach(x => { try { x.abort(); } catch {} });
+      activeXhrs = [];
+
+      els.startBtn.classList.remove('running');
+      els.startLabel.textContent = 'START';
+      els.startSub.textContent = 'Full-Duplex';
+
+      if (aborted) {
+        if (!els.statusLed.classList.contains('error')) {
+          setStatus('Test aborted by user.');
+        }
+        return;
+      }
+
+      const elapsed = Math.max(0.1, (performance.now() - state.startTime) / 1000);
+      const avgDl = (state.dlBytes * 8) / (elapsed * 1e6);
+      const avgUl = (state.ulBytes * 8) / (elapsed * 1e6);
+      const idleAvg = calcMean(state.idlePings);
+      const loadedAvg = state.loadedPings.length ? calcMean(state.loadedPings) : idleAvg;
+      const grade = computeGrade(Math.max(0, loadedAvg - idleAvg));
+
+      els.dlVal.textContent = avgDl.toFixed(2);
+      els.ulVal.textContent = avgUl.toFixed(2);
+      els.aggVal.textContent = `${(avgDl + avgUl).toFixed(2)} Mbps`;
+      els.dlArc.style.strokeDashoffset = mbpsToArcOffset(avgDl);
+      els.ulArc.style.strokeDashoffset = mbpsToArcOffset(avgUl);
+
+      if (state.networkError && avgDl < 0.01 && avgUl < 0.01) {
+        setStatus('Network requests blocked or offline. Try toggling Demo Mode.', 'error');
+        return;
+      }
+
+      setStatus(`Completed — Sustained ${avgDl.toFixed(1)} Mbps down / ${avgUl.toFixed(1)} Mbps up (Bufferbloat ${grade}).`);
+      saveHistory({
+        timestamp: Date.now(),
+        demo: els.demoToggle.checked,
+        avgDl,
+        avgUl,
+        peakDl: state.dlPeak,
+        peakUl: state.ulPeak,
+        idlePing: idleAvg,
+        loadedPing: loadedAvg,
+        jitter: calcJitter(state.loadedPings),
+        grade
+      });
+    }
+
+    // Event bindings
+    els.startBtn.addEventListener('click', startTest);
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const data = JSON.stringify(loadHistory(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `duplexpulse-history-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_HISTORY);
+      renderHistory();
+    });
+
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      els.dlEndpoint.value = config.dlEndpoint;
+      els.ulEndpoint.value = config.ulEndpoint;
+      els.durationInput.value = config.duration;
+      els.workersInput.value = config.workers;
+      els.settingsModal.classList.add('open');
+    });
+
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      els.settingsModal.classList.remove('open');
+    });
+
+    document.getElementById('resetSettingsBtn').addEventListener('click', () => {
+      saveConfig(DEFAULTS);
+      els.dlEndpoint.value = config.dlEndpoint;
+      els.ulEndpoint.value = config.ulEndpoint;
+      els.durationInput.value = config.duration;
+      els.workersInput.value = config.workers;
+    });
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      saveConfig({
+        dlEndpoint: els.dlEndpoint.value.trim() || DEFAULTS.dlEndpoint,
+        ulEndpoint: els.ulEndpoint.value.trim() || DEFAULTS.ulEndpoint,
+        duration: Math.min(60, Math.max(5, Number(els.durationInput.value) || DEFAULTS.duration)),
+        workers: Math.min(6, Math.max(1, Number(els.workersInput.value) || DEFAULTS.workers))
+      });
+      els.timerText.textContent = `0.0s / ${config.duration.toFixed(1)}s`;
+      els.settingsModal.classList.remove('open');
+    });
+
+    window.addEventListener('resize', drawChart);
+
+    resetUI();
+    renderHistory();
+  </script>
+</body>
+</html>
